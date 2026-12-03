@@ -104,3 +104,65 @@ fn core_exposes_atomic_meter_bridge_six_skins_editor_open_and_ui_prefs() {
     assert!(!tmp_dir.join("ui_prefs.tmp.json").exists());
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn bounded_custom_event_queue_and_drag_ready_state_roundtrip() {
+    let queue = base_plugin_core::CustomEventQueue::new(4);
+    for i in 0..6 {
+        queue.push("evt", format!("{{\"n\":{i}}}"));
+    }
+    let drained = queue.drain_all();
+    assert_eq!(drained.len(), 4);
+    assert_eq!(drained[0].payload_json, "{\"n\":2}");
+    assert_eq!(drained[3].payload_json, "{\"n\":5}");
+    assert!(queue.drain_all().is_empty());
+
+    let ready = base_plugin_core::DragReadyState::Ready {
+        paths: vec!["sessions/130BPM_Fm/mix.wav".to_string()],
+    };
+    let raw = serde_json::to_string(&ready).expect("serialize DragReadyState");
+    let back: base_plugin_core::DragReadyState =
+        serde_json::from_str(&raw).expect("deserialize DragReadyState");
+    assert_eq!(back, ready);
+}
+
+base_plugin_core::declare_native_plugin_contract!(
+    test_name: test_native_reference_plugin_contract_certification,
+    plugin_name: "NativeReferenceStereoDriveFilter",
+    engine_type: StereoDriveFilterEffect,
+    registered_control_ids: ["knob-drive", "knob-cutoff", "knob-mix", "btn-bypass"],
+    controls: [
+        DriveKnob => {
+            param_index: 0,
+            control_id: "knob-drive",
+            proof: DspImpact::AmplifiesRms,
+            stimulus: TestSignal::LinearChirp
+        },
+        CutoffKnob => {
+            param_index: 1,
+            control_id: "knob-cutoff",
+            proof: DspImpact::AltersFrequencyResponse,
+            stimulus: TestSignal::LinearChirp
+        },
+        MixKnob => {
+            param_index: 2,
+            control_id: "knob-mix",
+            proof: DspImpact::MutatesWaveform,
+            stimulus: TestSignal::LinearChirp
+        },
+        BypassButton => {
+            param_index: 3,
+            control_id: "btn-bypass",
+            proof: DspImpact::PassThroughEqual,
+            stimulus: TestSignal::LinearChirp
+        }
+    ],
+    skins: [
+        base_plugin_core::HardwareSkinId::Minimal,
+        base_plugin_core::HardwareSkinId::Dark,
+        base_plugin_core::HardwareSkinId::Retro,
+        base_plugin_core::HardwareSkinId::Synth70,
+        base_plugin_core::HardwareSkinId::Gunmetal,
+        base_plugin_core::HardwareSkinId::Phosphor,
+    ]
+);

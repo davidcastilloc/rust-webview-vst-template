@@ -81,6 +81,11 @@ pub enum HostToGuiEvent {
     },
     /// Confirmación de carga de preset.
     PresetLoaded { preset_id: String, success: bool },
+    /// Evento asíncrono genérico para plugins híbridos con workers en segundo plano.
+    CustomEvent {
+        name: String,
+        payload: serde_json::Value,
+    },
 }
 
 /// Trait para que plugins derivados registren comandos IPC propios sin modificar `base_plugin_webview`.
