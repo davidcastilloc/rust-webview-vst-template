@@ -67,3 +67,40 @@ declare_plugin_contract!(
         "phosphor"
     ]
 );
+
+#[test]
+fn core_exposes_atomic_meter_bridge_six_skins_editor_open_and_ui_prefs() {
+    let bridge = base_plugin_core::AtomicMeterBridge::new();
+    bridge.publish_dynamics_rt(0.5, 0.75, -3.0);
+    assert_eq!(bridge.read_snapshot(), (0.5, 0.75, -3.0));
+
+    assert_eq!(base_plugin_core::HardwareSkinId::ALL.len(), 6);
+    for skin in base_plugin_core::HardwareSkinId::ALL {
+        let pal = skin.palette();
+        assert_ne!(pal.bg_primary, pal.accent_primary);
+        assert_eq!(
+            base_plugin_core::HardwareSkinId::from_id(skin.as_id()),
+            Some(skin)
+        );
+    }
+
+    let ctx = base_plugin_core::HostTransportContext::default();
+    assert!(!ctx.editor_open);
+
+    let tmp_dir = std::env::temp_dir().join("oas_v2_prefs_test");
+    let _ = std::fs::create_dir_all(&tmp_dir);
+    let prefs_path = tmp_dir.join("ui_prefs.json");
+    let _ = std::fs::remove_file(&prefs_path);
+
+    let prefs = base_plugin_core::UiPreferences {
+        skin: base_plugin_core::HardwareSkinId::Dark,
+        width: 880,
+        height: 580,
+        compact_mode: false,
+    };
+    prefs.save_atomic(&prefs_path).expect("save prefs atomically");
+    let loaded = base_plugin_core::UiPreferences::load_or_default(&prefs_path, 460, 540);
+    assert_eq!(loaded, prefs);
+    assert!(!tmp_dir.join("ui_prefs.tmp.json").exists());
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}
