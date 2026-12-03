@@ -274,6 +274,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "base_plugin_dnd"
+version = "1.0.0"
+dependencies = [
+ "windows 0.58.0",
+ "windows-core 0.58.0",
+]
+
+[[package]]
 name = "base_plugin_standalone"
 version = "1.0.0"
 dependencies = [
