@@ -4,9 +4,9 @@
 
 <br />
 
-# Open Audio Stack (`rust-webview-vst-template`)
+# Open Audio Stack v2 (`rust-webview-vst-template`)
 
-**Production-Grade Rust (`nih-plug`) + Serverless WebView2/WebKit (`wry`) + 6-Skin `@audio-ui` SDK for VST3, CLAP & Standalone Audio Plugins**
+**Production-Grade Rust (`nih-plug`) Multi-UI SDK (Serverless WebView2/WebKit `wry` + Native GPU `wgpu 25` / `egui 0.32` + Win32 `CF_HDROP`) with 6 Hardware Skins for VST3, CLAP & Standalone Audio Plugins**
 
 [![4-Gate Architecture Audit](https://github.com/davidcastilloc/rust-webview-vst-template/actions/workflows/ci.yml/badge.svg)](https://github.com/davidcastilloc/rust-webview-vst-template/actions/workflows/ci.yml)
 [![Semantic Release](https://img.shields.io/badge/%20%20%F0%9F%93%A6%F0%9F%9A%80-semantic--release-e10079.svg)](https://github.com/davidcastilloc/rust-webview-vst-template/releases)
@@ -55,13 +55,15 @@ graph TD
         P2["crates/<your_plugin_slug> (Generated via cargo xtask new-plugin)"]
     end
 
-    subgraph "Layer 3: Serverless WebView Runtime & UI Kit"
+    subgraph "Layer 3: Dual-UI Runtimes, Drag-and-Drop & Skin Kit"
         W1["crates/base_plugin_webview (GenericWebViewEditor + Win32 Pump + 30Hz Telemetry)"]
+        W3["crates/base_plugin_wgpu_egui (wgpu 25 DX12 + egui 0.32 + WaveformRuler)"]
+        W4["crates/base_plugin_dnd (Multi-file Win32 CF_HDROP DoDragDrop)"]
         W2["packages/base-plugin-ui (@plugin-base/ui-bridge + 6 Hardware Skins)"]
     end
 
     subgraph "Layer 2: Plugin Trait, Telemetry & Contract Engine"
-        C1["crates/base_plugin_core (DspEngine + TelemetryRing + PresetBank + declare_plugin_contract!)"]
+        C1["crates/base_plugin_core (DspEngine + AtomicMeterBridge + HardwareSkinId + declare_*_contract!)"]
     end
 
     subgraph "Layer 1: Pure Real-Time DSP Primitives"
@@ -72,17 +74,20 @@ graph TD
     P1 --> C1
     P1 --> D1
     P2 --> W1
+    P2 --> W3
+    P2 --> W4
     P2 --> C1
     P2 --> D1
     W1 --> C1
+    W3 --> C1
     C1 --> D1
 ```
 
 | Layer | Path | Purpose | Touch When Creating a New Plugin? |
 | :--- | :--- | :--- | :--- |
 | **Layer 1** | `crates/dsp_core` | Zero-allocation filters, smoothers, saturators, envelopes & delay lines | **Never** (Shared SDK) |
-| **Layer 2** | `crates/base_plugin_core` | `DspEngine` trait, lock-free `TelemetryRing`, `PresetBank`, `declare_plugin_contract!` | **Never** (Shared SDK) |
-| **Layer 3** | `crates/base_plugin_webview` & `packages/base-plugin-ui` | Native WebView2/WebKit host, IPC router & 6-Skin `@audio-ui` components | **Never** (Shared SDK) |
+| **Layer 2** | `crates/base_plugin_core` | `DspEngine`, `AtomicMeterBridge`, `HardwareSkinId`, `UiPreferences`, `CustomEventQueue`, `DragReadyState`, contract macros | **Never** (Shared SDK) |
+| **Layer 3** | `crates/base_plugin_webview`, `crates/base_plugin_wgpu_egui`, `crates/base_plugin_dnd`, `packages/base-plugin-ui` | Serverless WebView2/WebKit (`--ui webview`) OR Native `wgpu 25` + `egui` (`--ui wgpu-egui`) + Win32 `CF_HDROP` DnD | **Never** (Shared SDK) |
 | **Layer 4** | `crates/<your_plugin_slug>` | Your custom DSP algorithm, 6-Skin UI & parameter contract | **Yes (100% of your work lives here)** |
 
 ---
@@ -99,11 +104,15 @@ cd my-audio-plugin
 
 ### 2. Scaffold a New Plugin Crate (`new-plugin`) or Rename the Default Crate (`init-template`)
 
-- **Option A — Add a brand-new plugin cartridge alongside the reference compressor**:
+- **Option A — Add a WebView2/React plugin cartridge alongside the reference compressor**:
   ```powershell
-  cargo run --package xtask -- new-plugin --name "Tape Warmth" --vendor "AcmeAudio" --id "com.acmeaudio.tapewarmth"
+  cargo run --package xtask -- new-plugin --name "Tape Warmth" --vendor "AcmeAudio" --id "com.acmeaudio.tapewarmth" --ui webview
   ```
-- **Option B — Rename the reference `studio_bus_comp` crate in-place**:
+- **Option B — Add a Native GPU `wgpu 25` + `egui` plugin cartridge (zero WebView)**:
+  ```powershell
+  cargo run --package xtask -- new-plugin --name "Tape Warmth" --vendor "AcmeAudio" --id "com.acmeaudio.tapewarmth" --ui wgpu-egui
+  ```
+- **Option C — Rename the reference `studio_bus_comp` crate in-place**:
   ```powershell
   cargo run --package xtask -- init-template --name "Tape Warmth" --vendor "AcmeAudio" --id "com.acmeaudio.tapewarmth"
   ```
@@ -148,10 +157,10 @@ Use `cargo run --package xtask -- new-plugin --name "Velvet Warmth" --vendor "Vi
 
 Every commit and Pull Request is verified by [`scripts/audit_plugin_architecture.ps1`](scripts/audit_plugin_architecture.ps1):
 
-1. **`GATE-01` (Zero Domain Leakage)**: Guarantees `crates/dsp_core`, `crates/base_plugin_*`, and `packages/base-plugin-ui` remain 100% generic and reusable.
-2. **`GATE-02` (Real-Time Audio Thread Safety)**: Scans `process()` implementations to forbid heap allocations (`Vec::new`, `Box::new`, `String`, `format!`) and blocking locks (`Mutex::lock`, `RwLock`, `println!`).
-3. **`GATE-03` (Clean Workspace Dependency DAG)**: Verifies unidirectional dependencies (`dsp_core` $\rightarrow$ `base_plugin_core` $\rightarrow$ `base_plugin_webview` $\rightarrow$ `<plugin>`).
-4. **`GATE-04` (Mathematical UI $\leftrightarrow$ DSP Contract)**: Runs `declare_plugin_contract!` unit tests across all crates, proving every UI control (`id="knob-..."`) is present in `ui/dist/index.html`, all 6 skins exist, and every parameter measurably alters the audio signal.
+1. **`GATE-01` (Zero Domain Leakage)**: Guarantees `crates/dsp_core`, `crates/base_plugin_*`, `crates/studio_bus_comp`, and `packages/base-plugin-ui` remain 100% generic and reusable.
+2. **`GATE-02` (Real-Time Audio Thread Safety)**: Executes `cargo test -p base_plugin_core --features assert_process_allocs` to prove zero heap allocations and zero blocking locks on the audio thread.
+3. **`GATE-03` (Clean Workspace Dependency DAG)**: Verifies `base_plugin_core` and `dsp_core` have zero dependencies on UI or DnD crates (`wry`, `wgpu`, `egui`, `baseview`, `base_plugin_webview`, `base_plugin_wgpu_egui`, `base_plugin_dnd`).
+4. **`GATE-04` (Mathematical UI ↔ DSP Contract)**: Certifies both WebView (`declare_plugin_contract!` in `studio_bus_comp`) and native `wgpu/egui` (`declare_native_plugin_contract!`, 6 `HardwareSkinId` skins, `base_plugin_dnd`, and `xtask --ui wgpu-egui`).
 
 ---
 
