@@ -1,6 +1,6 @@
 [package]
 name = "base_plugin_dnd"
-version = "1.1.1"
+version = "1.1.2"
 edition = "2021"
 license = "MIT"
 description = "Reusable native OS file drag-and-drop (multi-file Win32 CF_HDROP DoDragDrop) for audio plugins."

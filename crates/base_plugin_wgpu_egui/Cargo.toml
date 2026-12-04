@@ -1,6 +1,6 @@
 [package]
 name = "base_plugin_wgpu_egui"
-version = "1.1.1"
+version = "1.1.2"
 edition = "2021"
 license = "MIT"
 description = "Domain-agnostic native Rust editor adapter built on byo_gui_wgpu (wgpu 25 DX12/Metal/Vulkan + baseview + modern egui-wgpu) with 6 hardware skins, incoming OS file drop, and WaveformRuler."

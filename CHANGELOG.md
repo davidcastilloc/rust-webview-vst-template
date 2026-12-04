@@ -1,3 +1,9 @@
+## [1.1.2](https://github.com/davidcastilloc/rust-webview-vst-template/compare/v1.1.1...v1.1.2) (2026-12-04)
+
+### Bug Fixes
+
+* **xtask:** prevent webview scaffold ID collisions and add cross-platform Win/macOS/Linux CI with xtask audit ([ee40772](https://github.com/davidcastilloc/rust-webview-vst-template/commit/ee40772ca3a476a573c08c025a51036c55616a6f))
+
 ## [1.1.1](https://github.com/davidcastilloc/rust-webview-vst-template/compare/v1.1.0...v1.1.1) (2026-12-04)
 
 ### Bug Fixes
