@@ -1,3 +1,9 @@
+## [1.1.1](https://github.com/davidcastilloc/rust-webview-vst-template/compare/v1.1.0...v1.1.1) (2026-12-04)
+
+### Bug Fixes
+
+* **xtask:** make --ui wgpu-egui scaffold compile zero-alloc GOLD and update llms-full.txt to v2 ([0b2ed31](https://github.com/davidcastilloc/rust-webview-vst-template/commit/0b2ed31802f7f66d7db49bd5bb1dda1ffab6ba2b))
+
 ## [1.1.0](https://github.com/davidcastilloc/rust-webview-vst-template/compare/v1.0.0...v1.1.0) (2026-12-04)
 
 ### Features
