@@ -35,8 +35,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run 4-Gate Certification Audit
-        shell: pwsh
-        run: ./scripts/audit_plugin_architecture.ps1
+        run: cargo run --package xtask -- audit
 
       - name: Build Standalone & Bundle VST3/CLAP
         run: |
