@@ -21,7 +21,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout plugin repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Fetch and Sync Core SDK Directories
         env:
