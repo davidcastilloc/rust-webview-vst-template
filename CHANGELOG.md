@@ -1,3 +1,18 @@
+## [1.1.0](https://github.com/davidcastilloc/rust-webview-vst-template/compare/v1.0.0...v1.1.0) (2026-12-04)
+
+### Features
+
+* **core:** add native GATE-04 contract macro, DragReadyState, and bounded CustomEventQueue ([dd042a4](https://github.com/davidcastilloc/rust-webview-vst-template/commit/dd042a4e89e027f1a747e97ce28a894caa5ae7de))
+* **core:** promote AtomicMeterBridge, 6-skin palette, editor_open, and UiPreferences ([eb3239b](https://github.com/davidcastilloc/rust-webview-vst-template/commit/eb3239b7b48227ff4079396ee0559572dfddfc1f))
+* **dnd:** add reusable base_plugin_dnd crate for multi-file Win32 CF_HDROP drag-to-DAW ([ddc539e](https://github.com/davidcastilloc/rust-webview-vst-template/commit/ddc539eacb288c0a950085f0e47bf03fe4fe75ab))
+* **sdk:** expand QWERTY key forwarding in wgpu_egui, add cross-platform xtask audit, and update sync script ([e99527c](https://github.com/davidcastilloc/rust-webview-vst-template/commit/e99527ceddb321804445c6d8ed7c2e3c15e8f474))
+* **ui:** add base_plugin_wgpu_egui with wgpu 25 DX12, egui 0.32, 6 skins, incoming drop, and WaveformRuler ([ca1da47](https://github.com/davidcastilloc/rust-webview-vst-template/commit/ca1da47c77663b32e5d686c92412aaa1c623f486))
+* **xtask:** add --ui <webview|wgpu-egui> multi-UI plugin scaffolding ([20f817d](https://github.com/davidcastilloc/rust-webview-vst-template/commit/20f817da8c954612baa8f6836585eb4140c743ad))
+
+### Bug Fixes
+
+* **dnd:** backport deferred HWND-subclassed DoDragDrop, SafeFileDropTarget, and OleMainThreadWndClass timer pump ([ad8dacc](https://github.com/davidcastilloc/rust-webview-vst-template/commit/ad8dacc5a223891b1c19a4065acf364659ce0883))
+
 ## 1.0.0 (2026-11-08)
 
 ### Features
