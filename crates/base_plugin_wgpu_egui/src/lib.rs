@@ -44,9 +44,48 @@ pub struct EditorHostBridge<'a> {
     daw_sync_cb: Option<&'a DawParamSyncCallback>,
     current_skin: &'a mut HardwareSkinId,
     pending_skin: &'a mut Option<HardwareSkinId>,
+    pending_file_drag: &'a mut Option<Vec<PathBuf>>,
+    last_drag_error: &'a mut Option<String>,
 }
 
 impl<'a> EditorHostBridge<'a> {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        gui_context: &'a dyn GuiContext,
+        param_bank: &'a AtomicParamBank<MAX_PLUGIN_PARAMS>,
+        meter_bridge: &'a AtomicMeterBridge,
+        editor_state: &'a WgpuEguiEditorState,
+        daw_sync_cb: Option<&'a DawParamSyncCallback>,
+        current_skin: &'a mut HardwareSkinId,
+        pending_skin: &'a mut Option<HardwareSkinId>,
+        pending_file_drag: &'a mut Option<Vec<PathBuf>>,
+        last_drag_error: &'a mut Option<String>,
+    ) -> Self {
+        Self {
+            gui_context,
+            param_bank,
+            meter_bridge,
+            editor_state,
+            daw_sync_cb,
+            current_skin,
+            pending_skin,
+            pending_file_drag,
+            last_drag_error,
+        }
+    }
+
+    /// Requests a deferred native OS drag-and-drop operation after the current frame presents.
+    pub fn start_file_drag(&mut self, paths: Vec<PathBuf>) {
+        if !paths.is_empty() {
+            *self.pending_file_drag = Some(paths);
+        }
+    }
+
+    /// Returns and clears any asynchronous native drag error reported by the OS bridge.
+    pub fn take_drag_error(&mut self) -> Option<String> {
+        self.last_drag_error.take()
+    }
+
     pub fn set_param(&self, param_id: ParamIndex, normalized: f32) {
         let clamped = normalized.clamp(0.0, 1.0);
         self.param_bank.store_normalized(param_id, clamped);
@@ -247,6 +286,8 @@ struct WgpuEguiWindow {
     started_at: Instant,
     skin: HardwareSkinId,
     app: Box<dyn WgpuEguiApp>,
+    dnd_bridge: Option<base_plugin_dnd::WindowDndBridge>,
+    last_drag_error: Option<String>,
 }
 
 impl WgpuEguiWindow {
@@ -262,6 +303,12 @@ impl WgpuEguiWindow {
         app: Box<dyn WgpuEguiApp>,
         scale_factor: f32,
     ) -> Self {
+        let dnd_bridge = match window.raw_window_handle() {
+            RawWindowHandle::Win32(h) => {
+                base_plugin_dnd::WindowDndBridge::attach(h.hwnd as isize).ok()
+            }
+            _ => None,
+        };
         let target = baseview_window_to_surface_target(window);
         let (unscaled_w, unscaled_h) = editor_state.size();
         let phys_w = (unscaled_w as f32 * scale_factor).round() as u32;
@@ -297,6 +344,8 @@ impl WgpuEguiWindow {
             started_at: Instant::now(),
             skin,
             app,
+            dnd_bridge,
+            last_drag_error: None,
         }
     }
 
@@ -365,6 +414,16 @@ impl WgpuEguiWindow {
 
 impl baseview::WindowHandler for WgpuEguiWindow {
     fn on_frame(&mut self, _window: &mut baseview::Window<'_>) {
+        if let Some(dnd) = &self.dnd_bridge {
+            dnd.ensure_clean_drop_target();
+            for dropped in dnd.drain_incoming_drops() {
+                self.app.on_files_dropped(dropped);
+            }
+            if let Some(err) = dnd.take_last_drag_error() {
+                self.last_drag_error = Some(err);
+            }
+        }
+
         if !self.renderable
             || !is_renderable_extent(self.surface_config.width, self.surface_config.height)
         {
@@ -381,6 +440,19 @@ impl baseview::WindowHandler for WgpuEguiWindow {
         };
 
         let mut input = std::mem::take(&mut self.raw_input);
+        if self
+            .dnd_bridge
+            .as_ref()
+            .is_some_and(|d| d.take_post_drag_egui_reset())
+        {
+            input.events.push(egui::Event::PointerButton {
+                pos: egui::pos2(-10_000.0, -10_000.0),
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            });
+            input.events.push(egui::Event::PointerGone);
+        }
         input.time = Some(self.started_at.elapsed().as_secs_f64());
         input.modifiers = self.modifiers;
         input.screen_rect = Some(egui::Rect::from_min_size(
@@ -392,6 +464,7 @@ impl baseview::WindowHandler for WgpuEguiWindow {
         ));
 
         let mut pending_skin: Option<HardwareSkinId> = None;
+        let mut pending_file_drag: Option<Vec<PathBuf>> = None;
         let full_output = self.egui_ctx.run(input, |ctx| {
             let mut bridge = EditorHostBridge {
                 gui_context: self.gui_context.as_ref(),
@@ -401,6 +474,8 @@ impl baseview::WindowHandler for WgpuEguiWindow {
                 daw_sync_cb: self.daw_sync_cb.as_ref(),
                 current_skin: &mut self.skin,
                 pending_skin: &mut pending_skin,
+                pending_file_drag: &mut pending_file_drag,
+                last_drag_error: &mut self.last_drag_error,
             };
             self.app.ui(ctx, &mut bridge);
         });
@@ -474,6 +549,14 @@ impl baseview::WindowHandler for WgpuEguiWindow {
         for id in &full_output.textures_delta.free {
             self.egui_renderer.free_texture(id);
         }
+
+        if let Some(paths) = pending_file_drag {
+            if let Some(dnd) = &self.dnd_bridge {
+                if let Err(err) = dnd.schedule_outgoing_drag(paths) {
+                    self.last_drag_error = Some(err);
+                }
+            }
+        }
     }
 
     fn on_event(&mut self, _window: &mut baseview::Window<'_>, event: Event) -> EventStatus {
@@ -516,6 +599,14 @@ impl baseview::WindowHandler for WgpuEguiWindow {
                 }
                 MouseEvent::ButtonReleased { button, modifiers } => {
                     self.modifiers = to_egui_modifiers(modifiers);
+                    if button == MouseButton::Left
+                        && self
+                            .dnd_bridge
+                            .as_ref()
+                            .is_some_and(|d| d.take_suppress_lbutton_up())
+                    {
+                        return EventStatus::Captured;
+                    }
                     if let Some(btn) = to_egui_button(button) {
                         self.raw_input.events.push(egui::Event::PointerButton {
                             pos: self.pointer_pos,
@@ -546,11 +637,28 @@ impl baseview::WindowHandler for WgpuEguiWindow {
                     EventStatus::Captured
                 }
                 MouseEvent::DragEntered { .. } | MouseEvent::DragMoved { .. } => {
-                    EventStatus::AcceptDrop(DropEffect::Copy)
+                    if self
+                        .dnd_bridge
+                        .as_ref()
+                        .is_some_and(|d| d.is_dragging_out())
+                    {
+                        EventStatus::Ignored
+                    } else {
+                        EventStatus::AcceptDrop(DropEffect::Copy)
+                    }
                 }
                 MouseEvent::DragDropped { data, .. } => {
-                    if let baseview::DropData::Files(paths) = data {
-                        self.app.on_files_dropped(paths);
+                    if self
+                        .dnd_bridge
+                        .as_ref()
+                        .is_some_and(|d| d.is_dragging_out())
+                    {
+                        return EventStatus::Ignored;
+                    }
+                    if self.dnd_bridge.is_none() {
+                        if let baseview::DropData::Files(paths) = data {
+                            self.app.on_files_dropped(paths);
+                        }
                     }
                     EventStatus::AcceptDrop(DropEffect::Copy)
                 }
