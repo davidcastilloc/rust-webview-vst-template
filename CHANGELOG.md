@@ -1,3 +1,9 @@
+## [1.1.3](https://github.com/davidcastilloc/rust-webview-vst-template/compare/v1.1.2...v1.1.3) (2026-12-04)
+
+### Bug Fixes
+
+* **webview:** gate AtomicU32 import with cfg(windows) for macOS/Linux clippy and bump actions to v7 ([48da0d7](https://github.com/davidcastilloc/rust-webview-vst-template/commit/48da0d791b7467c89639c456e3875c27ed257bc7))
+
 ## [1.1.2](https://github.com/davidcastilloc/rust-webview-vst-template/compare/v1.1.1...v1.1.2) (2026-12-04)
 
 ### Bug Fixes
