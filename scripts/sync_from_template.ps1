@@ -29,7 +29,8 @@ $sdkPaths = @(
     "crates/base_plugin_core",
     "crates/base_plugin_standalone",
     "crates/base_plugin_webview",
-    "crates/xtask",
+    "crates/base_plugin_wgpu_egui",
+    "crates/base_plugin_dnd",
     "packages/base-plugin-ui",
     "llms.txt",
     "llms-full.txt"
@@ -38,9 +39,9 @@ $sdkPaths = @(
 Write-Host "[3/4] Actualizando crates compartidos del SDK ($($sdkPaths -join ', '))..." -ForegroundColor Yellow
 git checkout "$RemoteName/$Branch" -- $sdkPaths
 
-# 4. Ejecutar las 4 Compuertas de Certificacion
+# 4. Ejecutar las 4 Compuertas de Certificacion (multiplataforma via xtask audit)
 Write-Host "[4/4] Ejecutando auditoria de 4 compuertas post-sincronizacion..." -ForegroundColor Yellow
-powershell -ExecutionPolicy Bypass -File scripts/audit_plugin_architecture.ps1
+cargo run --package xtask -- audit
 if ($LASTEXITCODE -ne 0) {
     Write-Host "FAILED: La auditoria de arquitectura reporto un fallo tras sincronizar el SDK." -ForegroundColor Red
     exit 1
